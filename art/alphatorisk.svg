@@ -1,0 +1,60 @@
+<svg width="960" height="540" viewBox="0 0 960 540" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">Alphatorisk illustration</title>
+  <desc id="desc">A stylized shield, growth line, and alpha symbol representing risk-aware alpha generation.</desc>
+  <defs>
+    <linearGradient id="bg" x1="120" y1="80" x2="840" y2="460" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F172A"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="170" y1="120" x2="780" y2="420" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111827"/>
+      <stop offset="1" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="220" y1="370" x2="760" y2="180" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#22C55E"/>
+      <stop offset="0.55" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#38BDF8" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#22C55E" stop-opacity="0.08"/>
+    </linearGradient>
+    <filter id="shadow" x="0" y="0" width="960" height="540" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#020617" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="540" rx="28" fill="url(#bg)"/>
+  <circle cx="166" cy="108" r="112" fill="#22C55E" fill-opacity="0.08"/>
+  <circle cx="836" cy="452" r="140" fill="#38BDF8" fill-opacity="0.08"/>
+
+  <g filter="url(#shadow)">
+    <rect x="120" y="84" width="720" height="372" rx="32" fill="url(#panel)" stroke="#94A3B8" stroke-opacity="0.22"/>
+  </g>
+
+  <path d="M210 374H750" stroke="#334155" stroke-width="2"/>
+  <path d="M210 314H750" stroke="#1E293B" stroke-width="2" stroke-dasharray="10 12"/>
+  <path d="M210 254H750" stroke="#1E293B" stroke-width="2" stroke-dasharray="10 12"/>
+  <path d="M210 194H750" stroke="#1E293B" stroke-width="2" stroke-dasharray="10 12"/>
+  <path d="M210 134H750" stroke="#334155" stroke-width="2"/>
+
+  <path d="M240 350L338 318L420 334L508 264L590 228L676 170L732 136" stroke="url(#accent)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="240" cy="350" r="8" fill="#22C55E"/>
+  <circle cx="338" cy="318" r="8" fill="#34D399"/>
+  <circle cx="420" cy="334" r="8" fill="#2DD4BF"/>
+  <circle cx="508" cy="264" r="8" fill="#38BDF8"/>
+  <circle cx="590" cy="228" r="8" fill="#60A5FA"/>
+  <circle cx="676" cy="170" r="8" fill="#818CF8"/>
+  <circle cx="732" cy="136" r="8" fill="#A78BFA"/>
+
+  <path d="M654 150L734 134L708 212" stroke="#A78BFA" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path d="M480 150C445 150 416.627 178.375 416.627 213.375V214.5H385V237H416.627V318H449.127V237H493.119L500.619 214.5H449.127V214.5C449.127 197.461 462.961 183.625 480 183.625C495.214 183.625 505.451 188.722 514.75 195.25L528.625 169.375C518.448 161.573 503.269 150 480 150Z" fill="#E2E8F0"/>
+
+  <path d="M195 158L263 127L331 158V224C331 282 288 335 263 348C238 335 195 282 195 224V158Z" fill="url(#shield)" stroke="#38BDF8" stroke-width="4"/>
+  <path d="M263 167V300" stroke="#38BDF8" stroke-width="8" stroke-linecap="round"/>
+  <path d="M232 238L255 261L298 215" stroke="#22C55E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text x="120" y="486" fill="#94A3B8" font-family="Inter, Arial, sans-serif" font-size="28" letter-spacing="1.8">ALPHATORISK</text>
+  <text x="638" y="486" fill="#64748B" font-family="Inter, Arial, sans-serif" font-size="18">risk-aware alpha</text>
+</svg>
