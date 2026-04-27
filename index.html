@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>画图 · Drawing Board</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+              <path d="M2 2l7.586 7.586"></path>
+              <circle cx="11" cy="11" r="2"></circle>
+            </svg>
+          </span>
+          <h1>画图 <span class="brand-sub">Drawing Board</span></h1>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-undo" class="btn ghost" title="撤销 (Ctrl+Z)">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
+            <span>撤销</span>
+          </button>
+          <button id="btn-redo" class="btn ghost" title="重做 (Ctrl+Y)">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg>
+            <span>重做</span>
+          </button>
+          <button id="btn-clear" class="btn ghost danger" title="清空画布">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+            <span>清空</span>
+          </button>
+          <button id="btn-save" class="btn primary" title="保存为 PNG">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>保存 PNG</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main">
+        <aside class="sidebar">
+          <section class="panel">
+            <h2 class="panel-title">工具</h2>
+            <div class="tools" role="radiogroup" aria-label="绘图工具">
+              <button class="tool active" data-tool="brush" title="画笔">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
+                <span>画笔</span>
+              </button>
+              <button class="tool" data-tool="eraser" title="橡皮擦">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7l-4-4a2 2 0 0 1 0-2.83l9.17-9.17a2 2 0 0 1 2.83 0l5 5a2 2 0 0 1 0 2.83L13 20"/><line x1="18" y1="13" x2="9" y2="4"/></svg>
+                <span>橡皮</span>
+              </button>
+              <button class="tool" data-tool="line" title="直线">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="20" y2="4"/></svg>
+                <span>直线</span>
+              </button>
+              <button class="tool" data-tool="rect" title="矩形">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="1"/></svg>
+                <span>矩形</span>
+              </button>
+              <button class="tool" data-tool="ellipse" title="椭圆">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg>
+                <span>椭圆</span>
+              </button>
+              <button class="tool" data-tool="fill" title="填充">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11l-7-7-9 9 7 7 9-9z"/><path d="M5 13l7 7"/><path d="M19 17s2 2.5 2 4a2 2 0 0 1-4 0c0-1.5 2-4 2-4z"/></svg>
+                <span>填充</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2 class="panel-title">颜色</h2>
+            <div class="color-row">
+              <label class="color-picker">
+                <input type="color" id="color-input" value="#1f2937" />
+                <span class="color-swatch" id="color-swatch" style="background:#1f2937"></span>
+                <span class="color-label">当前颜色</span>
+              </label>
+            </div>
+            <div class="palette" id="palette" aria-label="调色板"></div>
+          </section>
+
+          <section class="panel">
+            <h2 class="panel-title">画笔大小 <span class="panel-hint" id="size-label">6 px</span></h2>
+            <input type="range" id="size-input" min="1" max="80" value="6" />
+            <div class="size-preview">
+              <span class="size-dot" id="size-dot"></span>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2 class="panel-title">背景</h2>
+            <div class="bg-row">
+              <label class="color-picker small">
+                <input type="color" id="bg-input" value="#ffffff" />
+                <span class="color-swatch" id="bg-swatch" style="background:#ffffff"></span>
+                <span class="color-label">画布背景</span>
+              </label>
+            </div>
+          </section>
+
+          <p class="hint">提示：按住 <kbd>Shift</kbd> 画直线、正方形或正圆。</p>
+        </aside>
+
+        <section class="canvas-wrap">
+          <div class="canvas-stage" id="canvas-stage">
+            <canvas id="canvas" width="1280" height="800"></canvas>
+            <canvas id="overlay" width="1280" height="800"></canvas>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
