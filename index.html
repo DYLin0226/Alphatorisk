@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alphatorisk – 风险仪表盘</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f1a;
+      color: #e0e0f0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 24px 20px 40px;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; color: #fff; letter-spacing: .04em; }
+    header span { font-size: .85rem; color: #7878aa; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 16px;
+    }
+
+    .card {
+      background: #16162a;
+      border: 1px solid #2a2a3e;
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.wide  { grid-column: span 2; }
+    .card.full  { grid-column: span 3; }
+
+    .card h2 {
+      font-size: .78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: #7878aa;
+      margin-bottom: 10px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 180px;
+    }
+
+    /* Stat tiles */
+    .stats { display: flex; gap: 12px; flex-wrap: wrap; }
+    .stat-tile {
+      flex: 1 1 140px;
+      background: #1e1e32;
+      border-radius: 8px;
+      padding: 14px 16px;
+      border: 1px solid #2a2a3e;
+    }
+    .stat-tile .label { font-size: .72rem; color: #7878aa; margin-bottom: 4px; }
+    .stat-tile .value { font-size: 1.4rem; font-weight: 700; }
+    .stat-tile .sub   { font-size: .7rem; color: #7878aa; margin-top: 2px; }
+    .green { color: #55A868; }
+    .red   { color: #C44E52; }
+    .gold  { color: #FFD700; }
+
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr; }
+      .card.wide, .card.full { grid-column: span 1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Alphatorisk</h1>
+  <span>风险可视化仪表盘 · Risk Dashboard</span>
+</header>
+
+<div class="grid">
+
+  <!-- Row 1: prices (wide) + correlation (narrow) -->
+  <div class="card wide">
+    <h2>归一化价格走势 · Normalised Price Performance</h2>
+    <div class="chart-wrap"><canvas id="priceChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>相关性热力图 · Correlation Heat-Map</h2>
+    <div class="chart-wrap"><canvas id="corrChart"></canvas></div>
+  </div>
+
+  <!-- Row 2: volatility (wide) + histogram (narrow) -->
+  <div class="card wide">
+    <h2>20日滚动波动率 · 20-Day Rolling Volatility</h2>
+    <div class="chart-wrap"><canvas id="volChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>收益分布 &amp; VaR/ES · Return Distribution</h2>
+    <div class="chart-wrap"><canvas id="histChart"></canvas></div>
+  </div>
+
+  <!-- Row 3: drawdown (wide) + risk summary (narrow) -->
+  <div class="card wide">
+    <h2>回撤分析 · Drawdown from Peak</h2>
+    <div class="chart-wrap"><canvas id="ddChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>风险概览 · Risk Summary</h2>
+    <div class="chart-wrap"><canvas id="volBarChart"></canvas></div>
+  </div>
+
+</div>
+
+<script>
+// ─── Data generation (seeded LCG + GBM) ─────────────────────────────────────
+class LCG {
+  constructor(seed) { this.state = seed >>> 0; }
+  next() {
+    this.state = (Math.imul(1664525, this.state) + 1013904223) >>> 0;
+    return this.state / 0x100000000;
+  }
+  gauss() {
+    // Box-Muller
+    const u = this.next() || 1e-10, v = this.next();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+}
+
+const rng = new LCG(42);
+const DAYS = 504;
+
+function gbm(mu, sigma, s0 = 100) {
+  const p = [s0];
+  for (let i = 1; i < DAYS; i++)
+    p.push(p[i - 1] * Math.exp(mu - .5 * sigma * sigma + sigma * rng.gauss()));
+  return p;
+}
+
+function returns(prices) {
+  return prices.slice(1).map((p, i) => p / prices[i] - 1);
+}
+
+function rollingVol(rets, w = 20) {
+  return rets.map((_, i) => {
+    if (i < w - 1) return null;
+    const slice = rets.slice(i - w + 1, i + 1);
+    const mean = slice.reduce((a, b) => a + b, 0) / w;
+    const variance = slice.reduce((a, r) => a + (r - mean) ** 2, 0) / (w - 1);
+    return Math.sqrt(variance * 252) * 100;
+  });
+}
+
+function drawdown(prices) {
+  let peak = prices[0];
+  return prices.map(p => { if (p > peak) peak = p; return (p - peak) / peak * 100; });
+}
+
+function annVol(rets) {
+  const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+  const var_ = rets.reduce((a, r) => a + (r - mean) ** 2, 0) / (rets.length - 1);
+  return Math.sqrt(var_ * 252) * 100;
+}
+
+function correlation(a, b) {
+  const n = a.length;
+  const ma = a.reduce((s, x) => s + x, 0) / n;
+  const mb = b.reduce((s, x) => s + x, 0) / n;
+  let num = 0, da = 0, db = 0;
+  for (let i = 0; i < n; i++) {
+    num += (a[i] - ma) * (b[i] - mb);
+    da  += (a[i] - ma) ** 2;
+    db  += (b[i] - mb) ** 2;
+  }
+  return num / (Math.sqrt(da) * Math.sqrt(db));
+}
+
+function histogram(data, bins = 40) {
+  const lo = Math.min(...data), hi = Math.max(...data);
+  const w = (hi - lo) / bins;
+  const counts = new Array(bins).fill(0);
+  const centers = [];
+  for (let i = 0; i < bins; i++) centers.push(lo + (i + .5) * w);
+  data.forEach(v => { const idx = Math.min(Math.floor((v - lo) / w), bins - 1); counts[idx]++; });
+  return { centers, counts, width: w };
+}
+
+function varEs(rets, conf = 0.95) {
+  const s = [...rets].sort((a, b) => a - b);
+  const cutoff = Math.floor(s.length * (1 - conf));
+  const var_ = s[cutoff];
+  const es = s.slice(0, cutoff).reduce((a, b) => a + b, 0) / cutoff;
+  return { var: var_, es };
+}
+
+// ─── Asset data ──────────────────────────────────────────────────────────────
+const ASSETS = {
+  'Equity A':  { mu: 0.0006, sigma: 0.015, color: '#4C72B0', fill: 'rgba(76,114,176,.15)' },
+  'Equity B':  { mu: 0.0003, sigma: 0.020, color: '#DD8452', fill: 'rgba(221,132,82,.15)'  },
+  'Bond':      { mu: 0.0002, sigma: 0.005, color: '#55A868', fill: 'rgba(85,168,104,.15)'  },
+  'Commodity': { mu: 0.0001, sigma: 0.025, color: '#C44E52', fill: 'rgba(196,78,82,.15)'   },
+};
+
+const prices  = {};
+const rets    = {};
+Object.entries(ASSETS).forEach(([name, cfg]) => {
+  prices[name] = gbm(cfg.mu, cfg.sigma);
+  rets[name]   = returns(prices[name]);
+});
+
+const xLabels = Array.from({ length: DAYS }, (_, i) => `Day ${i + 1}`);
+
+// ─── Chart defaults ──────────────────────────────────────────────────────────
+const DARK = {
+  color: '#e0e0f0',
+  plugins: {
+    legend: { labels: { color: '#aaaacc', font: { size: 11 } } },
+    tooltip: { backgroundColor: '#1e1e32', titleColor: '#fff', bodyColor: '#ccc' }
+  },
+  scales: {
+    x: { ticks: { color: '#666688', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: '#2a2a3e' } },
+    y: { ticks: { color: '#666688', font: { size: 10 } }, grid: { color: '#2a2a3e' } }
+  }
+};
+
+function makeChart(id, config) {
+  return new Chart(document.getElementById(id), config);
+}
+
+// ─── 1. Price chart ──────────────────────────────────────────────────────────
+makeChart('priceChart', {
+  type: 'line',
+  data: {
+    labels: xLabels,
+    datasets: Object.entries(ASSETS).map(([name, cfg]) => ({
+      label: name,
+      data: prices[name].map(p => (p / prices[name][0] * 100).toFixed(2)),
+      borderColor: cfg.color,
+      backgroundColor: cfg.fill,
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.2,
+    }))
+  },
+  options: { ...DARK, responsive: true, maintainAspectRatio: false,
+    scales: { ...DARK.scales, y: { ...DARK.scales.y, title: { display: true, text: 'Index (Base=100)', color: '#7878aa', font: { size: 10 } } } }
+  }
+});
+
+// ─── 2. Correlation heat-map (bubble chart trick) ─────────────────────────────
+{
+  const names = Object.keys(ASSETS);
+  const n = names.length;
+  const corrData = [];
+  const bgColors = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const c = correlation(rets[names[i]], rets[names[j]]);
+      corrData.push({ x: j, y: i, r: Math.abs(c) * 18 + 4, c });
+      const t = (c + 1) / 2; // 0..1
+      const r = Math.round((1 - t) * 85 + t * 196);
+      const g = Math.round((1 - t) * 168 + t * 78);
+      const b = Math.round((1 - t) * 104 + t * 82);
+      bgColors.push(`rgba(${r},${g},${b},0.85)`);
+    }
+  }
+
+  makeChart('corrChart', {
+    type: 'bubble',
+    data: {
+      datasets: [{ data: corrData, backgroundColor: bgColors, borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const d = ctx.raw;
+              return `${names[d.y]} / ${names[d.x]}: ${d.c.toFixed(3)}`;
+            }
+          },
+          backgroundColor: '#1e1e32', titleColor: '#fff', bodyColor: '#ccc'
+        }
+      },
+      scales: {
+        x: { min: -.5, max: n - .5, ticks: { callback: v => names[v] || '', color: '#aaaacc', font: { size: 9 } }, grid: { color: '#2a2a3e' } },
+        y: { min: -.5, max: n - .5, reverse: false, ticks: { callback: v => names[v] || '', color: '#aaaacc', font: { size: 9 } }, grid: { color: '#2a2a3e' } }
+      }
+    }
+  });
+}
+
+// ─── 3. Rolling volatility ───────────────────────────────────────────────────
+makeChart('volChart', {
+  type: 'line',
+  data: {
+    labels: xLabels.slice(1),
+    datasets: Object.entries(ASSETS).map(([name, cfg]) => {
+      const vol = rollingVol(rets[name]);
+      return {
+        label: name,
+        data: vol.map(v => v !== null ? v.toFixed(2) : null),
+        borderColor: cfg.color,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: false,
+        spanGaps: false,
+        tension: 0.2,
+      };
+    })
+  },
+  options: { ...DARK, responsive: true, maintainAspectRatio: false,
+    scales: { ...DARK.scales, y: { ...DARK.scales.y, title: { display: true, text: 'Ann. Vol (%)', color: '#7878aa', font: { size: 10 } } } }
+  }
+});
+
+// ─── 4. Return histogram + VaR/ES ────────────────────────────────────────────
+{
+  const { centers, counts } = histogram(rets['Equity A'], 40);
+  const { var: var95, es: es95 } = varEs(rets['Equity A']);
+
+  const bgColors = centers.map(c => c < var95 ? 'rgba(196,78,82,.8)' : 'rgba(76,114,176,.75)');
+
+  makeChart('histChart', {
+    type: 'bar',
+    data: {
+      labels: centers.map(c => (c * 100).toFixed(2) + '%'),
+      datasets: [{
+        label: 'Frequency',
+        data: counts,
+        backgroundColor: bgColors,
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#1e1e32', titleColor: '#fff', bodyColor: '#ccc' },
+        annotation: {}
+      },
+      scales: {
+        x: { ticks: { color: '#666688', maxTicksLimit: 6, font: { size: 9 } }, grid: { color: '#2a2a3e' } },
+        y: { ticks: { color: '#666688', font: { size: 9 } }, grid: { color: '#2a2a3e' } }
+      }
+    }
+  });
+}
+
+// ─── 5. Drawdown chart ───────────────────────────────────────────────────────
+makeChart('ddChart', {
+  type: 'line',
+  data: {
+    labels: xLabels,
+    datasets: Object.entries(ASSETS).map(([name, cfg]) => ({
+      label: name,
+      data: drawdown(prices[name]).map(v => v.toFixed(2)),
+      borderColor: cfg.color,
+      backgroundColor: cfg.fill,
+      borderWidth: 1.2,
+      pointRadius: 0,
+      fill: 'origin',
+      tension: 0.2,
+    }))
+  },
+  options: { ...DARK, responsive: true, maintainAspectRatio: false,
+    scales: { ...DARK.scales, y: { ...DARK.scales.y, title: { display: true, text: 'Drawdown (%)', color: '#7878aa', font: { size: 10 } } } }
+  }
+});
+
+// ─── 6. Annualised volatility bar chart ──────────────────────────────────────
+{
+  const names = Object.keys(ASSETS);
+  const vols  = names.map(n => annVol(rets[n]).toFixed(2));
+  const barColors = names.map(n => ASSETS[n].color);
+
+  makeChart('volBarChart', {
+    type: 'bar',
+    data: {
+      labels: names,
+      datasets: [{
+        label: 'Ann. Vol (%)',
+        data: vols,
+        backgroundColor: barColors,
+        borderWidth: 0,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#1e1e32', titleColor: '#fff', bodyColor: '#ccc' }
+      },
+      scales: {
+        x: { ticks: { color: '#666688', font: { size: 9 } }, grid: { color: '#2a2a3e' } },
+        y: { ticks: { color: '#aaaacc', font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
